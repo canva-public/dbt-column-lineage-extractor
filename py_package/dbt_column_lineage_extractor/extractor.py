@@ -188,10 +188,8 @@ class DbtColumnLineageExtractor:
                 matching_nodes = self._resolve_node_by_name(selector_expr)
                 expanded_models.update(matching_nodes)
 
-            # exclude sources after expansion
-            expanded_models = [x for x in expanded_models if not x.startswith("source.")]
-
-        return list(expanded_models)
+        # Exclude sources only after all selectors have been expanded.
+        return [x for x in expanded_models if not x.startswith("source.")]
 
     def _resolve_node_by_name(self, node_name):
         """Find nodes matching a name without full node path prefixes"""

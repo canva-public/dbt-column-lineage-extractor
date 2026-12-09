@@ -1,5 +1,6 @@
 import os
 import json
+import sys
 import pytest
 from unittest.mock import patch
 from dbt_column_lineage_extractor.cli_direct import main as direct_main
@@ -48,6 +49,32 @@ def test_cli_direct_with_specific_models(test_data_dir, test_output_dir):
         with open(os.path.join(test_output_dir, "lineage_to_direct_parents.json")) as f:
             parents = json.load(f)
             assert list(parents.keys())[0].startswith("model.jaffle_shop.customers")
+
+
+@pytest.mark.parametrize("use_model_list", [False, True])
+def test_cli_direct_expands_multiple_selectors(test_data_dir, test_output_dir, monkeypatch, use_model_list):
+    selectors = ["customers", "model.jaffle_shop.orders", "customers"]
+    args = [
+        "dbt_column_lineage_direct",
+        "--manifest", os.path.join(test_data_dir, "inputs", "manifest.json"),
+        "--catalog", os.path.join(test_data_dir, "inputs", "catalog.json"),
+        "--output-dir", str(test_output_dir),
+    ]
+    if use_model_list:
+        model_list = test_output_dir / "models.json"
+        model_list.write_text(json.dumps(selectors))
+        args.extend(["--model-list-json", str(model_list)])
+    else:
+        args.extend(["--model", *selectors])
+
+    monkeypatch.setattr(sys, "argv", args)
+    assert direct_main() == 0
+
+    with (test_output_dir / "lineage_to_direct_parents.json").open() as f:
+        assert set(json.load(f)) == {
+            "model.jaffle_shop.customers",
+            "model.jaffle_shop.orders",
+        }
 
 def test_cli_recursive(test_data_dir, test_output_dir):
     """Test recursive CLI functionality"""
